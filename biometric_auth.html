@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Biometric Registration & Login</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+body{font-family:Arial;padding:20px;background:#f5f5f5;}
+.container{max-width:420px;margin:auto;background:#fff;padding:20px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.1);}
+button{padding:10px 15px;border:none;border-radius:6px;background:#1976d2;color:#fff;margin-top:10px;width:100%;font-size:16px;}
+input{width:100%;padding:10px;margin-top:8px;border:1px solid #ccc;border-radius:6px;}
+h2{text-align:center;}
+</style>
+</head>
+<body>
+<div class="container">
+<h2>Biometric Auth Demo</h2>
+
+<h3>Register</h3>
+<input id="regName" placeholder="Enter username" />
+<button onclick="registerUser()">Register with Biometrics</button>
+
+<h3>Login</h3>
+<input id="loginName" placeholder="Enter username" />
+<button onclick="loginUser()">Login with Biometrics</button>
+
+<p id="msg" style="color:green;font-weight:bold;"></p>
+</div>
+
+<script>
+async function registerUser(){
+    const username=document.getElementById("regName").value.trim();
+    if(!username){alert("Enter username");return;}
+
+    const publicKey={
+        challenge:new Uint8Array(32),
+        rp:{name:"Demo App"},
+        user:{
+            id:new TextEncoder().encode(username),
+            name:username,
+            displayName:username
+        },
+        pubKeyCredParams:[{alg:-7,type:"public-key"}],
+        authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required"}
+    };
+
+    try{
+        const cred=await navigator.credentials.create({publicKey});
+        const credId=btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
+        localStorage.setItem("cred_"+username,credId);
+        document.getElementById("msg").innerText="Registered successfully!";
+    }catch(e){alert("Registration failed: "+e);}
+}
+
+async function loginUser(){
+    const username=document.getElementById("loginName").value.trim();
+    if(!username){alert("Enter username");return;}
+
+    const stored=localStorage.getItem("cred_"+username);
+    if(!stored){alert("No credential found. Register first.");return;}
+
+    const credId=Uint8Array.from(atob(stored),c=>c.charCodeAt(0));
+
+    const publicKey={
+        challenge:new Uint8Array(32),
+        allowCredentials:[{id:credId,type:"public-key"}],
+        userVerification:"required"
+    };
+
+    try{
+        const assertion=await navigator.credentials.get({publicKey});
+        document.getElementById("msg").innerText="Login successful!";
+    }catch(e){alert("Login failed: "+e);}
+}
+</script>
+</body>
+</html>
